@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -188,7 +189,7 @@ func (l *Local) Put(ctx context.Context, key string, data []byte, opts *PutOptio
 	if err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o777); err != nil {
 		return "", err
 	}
 	conditional := opts != nil && (opts.IfMatch != "" || opts.IfNotExists)
@@ -213,7 +214,7 @@ func (l *Local) Put(ctx context.Context, key string, data []byte, opts *PutOptio
 			return "", fmt.Errorf("%w: %s changed", ErrPreconditionFailed, key)
 		}
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
+	tmp, err := createLocalTemp(filepath.Dir(path))
 	if err != nil {
 		return "", err
 	}
@@ -243,4 +244,17 @@ func (l *Local) Delete(ctx context.Context, key string) error {
 		return err
 	}
 	return nil
+}
+
+// createLocalTemp uses the process umask at creation, unlike os.CreateTemp
+// which fixes the mode at 0600. Keep the file beside its atomic rename target.
+func createLocalTemp(dir string) (*os.File, error) {
+	for range 100 {
+		name := filepath.Join(dir, ".tmp-"+rand.Text())
+		f, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
+		if !errors.Is(err, fs.ErrExist) {
+			return f, err
+		}
+	}
+	return nil, fmt.Errorf("creating temporary object in %s: %w", dir, fs.ErrExist)
 }
