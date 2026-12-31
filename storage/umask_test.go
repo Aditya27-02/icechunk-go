@@ -62,9 +62,9 @@ func TestLocalUmask(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		want := fs.FileMode(0666)
+		want := fs.FileMode(0o666)
 		if d.IsDir() {
-			want = 0777
+			want = 0o777
 		}
 		want &^= fs.FileMode(mask)
 		if got := info.Mode().Perm(); got != want {

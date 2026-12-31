@@ -179,7 +179,10 @@ func (l *Local) GetVersion(ctx context.Context, key string) ([]byte, string, err
 }
 
 // Put implements Writer. Objects are written to a temporary file and
-// renamed into place, so readers never see partial objects. Conditional
+// renamed into place, so readers never see partial objects. New files and
+// directories get the modes that the umask leaves of 0666 and 0777, as
+// icechunk-python's do: with umask 022 every user can read them, with 002
+// the group can write to them too, and with 077 they are private. Conditional
 // writes are atomic with respect to other writers using this package,
 // including other processes on the same machine; as with upstream
 // Icechunk's local storage, network filesystems are not supported for
